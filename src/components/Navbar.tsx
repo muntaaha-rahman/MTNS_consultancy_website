@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { isLoggedIn, clearTokens, getAccessToken } from "@/lib/auth";
+import { getMe } from "@/lib/api";
 
 const navLinks = [
   { label: "Home",                        href: "/" },
@@ -14,14 +17,32 @@ const navLinks = [
 ];
 
 export default function Navbar() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", onScroll, { passive: true });
+    setScrolled(window.scrollY > 20);
+
+    const authed = isLoggedIn();
+    setLoggedIn(authed);
+    if (authed) {
+      const t = getAccessToken()!;
+      getMe(t).then(u => setIsAdmin(u.user_type === "mtns_employee")).catch(() => {});
+    }
+
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  function handleLogout() {
+    clearTokens();
+    setLoggedIn(false);
+    router.push("/");
+  }
 
   return (
     <nav
@@ -60,12 +81,42 @@ export default function Navbar() {
 
           {/* CTA + Burger */}
           <div className="flex items-center gap-3 shrink-0">
-            <Link
-              href="/contact"
-              className="hidden sm:inline-flex items-center bg-indigo-600 text-white text-sm font-bold px-5 py-2 rounded-full hover:bg-violet-600 transition-all duration-200 shadow-lg shadow-indigo-600/30 hover:scale-[1.03] active:scale-95"
-            >
-              Get Started
-            </Link>
+            {loggedIn ? (
+              <>
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    className="hidden sm:inline-flex items-center text-sm font-bold px-4 py-2 rounded-full border transition-all duration-200 hover:scale-[1.03] active:scale-95"
+                    style={{ borderColor: "rgba(124,58,237,0.5)", color: "#c4b5fd", background: "rgba(124,58,237,0.12)" }}
+                  >
+                    Admin
+                  </Link>
+                )}
+                <Link
+                  href="/dashboard"
+                  className="hidden sm:inline-flex items-center bg-indigo-600 text-white text-sm font-bold px-5 py-2 rounded-full hover:bg-violet-600 transition-all duration-200 shadow-lg shadow-indigo-600/30 hover:scale-[1.03] active:scale-95"
+                >
+                  Dashboard
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  className={`hidden sm:inline-flex items-center text-sm font-bold px-4 py-2 rounded-full border transition-all duration-200 hover:scale-[1.03] active:scale-95 ${
+                    scrolled
+                      ? "border-slate-200 text-slate-600 hover:bg-slate-50"
+                      : "border-white/20 text-white/70 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/login"
+                className="hidden sm:inline-flex items-center bg-indigo-600 text-white text-sm font-bold px-5 py-2 rounded-full hover:bg-violet-600 transition-all duration-200 shadow-lg shadow-indigo-600/30 hover:scale-[1.03] active:scale-95"
+              >
+                Get Started
+              </Link>
+            )}
             <button
               onClick={() => setOpen(!open)}
               aria-label="Toggle menu"
@@ -105,14 +156,36 @@ export default function Navbar() {
                 {l.label}
               </Link>
             ))}
-            <div className="pt-2 px-1">
-              <Link
-                href="/contact"
-                onClick={() => setOpen(false)}
-                className="block text-center bg-indigo-600 text-white text-sm font-bold px-5 py-2.5 rounded-full hover:bg-violet-600 transition-colors"
-              >
-                Get Started
-              </Link>
+            <div className="pt-2 px-1 space-y-2">
+              {loggedIn ? (
+                <>
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setOpen(false)}
+                    className="block text-center bg-indigo-600 text-white text-sm font-bold px-5 py-2.5 rounded-full hover:bg-violet-600 transition-colors"
+                  >
+                    Dashboard
+                  </Link>
+                  <button
+                    onClick={() => { setOpen(false); handleLogout(); }}
+                    className={`block w-full text-center text-sm font-bold px-5 py-2.5 rounded-full border transition-colors ${
+                      scrolled
+                        ? "border-slate-200 text-slate-600"
+                        : "border-white/20 text-white/70"
+                    }`}
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setOpen(false)}
+                  className="block text-center bg-indigo-600 text-white text-sm font-bold px-5 py-2.5 rounded-full hover:bg-violet-600 transition-colors"
+                >
+                  Get Started
+                </Link>
+              )}
             </div>
           </div>
         )}

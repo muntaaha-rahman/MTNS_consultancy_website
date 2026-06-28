@@ -1,16 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { getCountries, Country } from "@/lib/api";
 
 const TYPES = ["All", "MSc", "PhD", "Research", "Scholarship", "Accommodation", "Remote"];
-
-const COUNTRIES = [
-  "United Kingdom", "Germany", "USA", "Canada", "Australia", "Netherlands",
-  "France", "Sweden", "Switzerland", "Singapore", "Japan", "South Korea",
-  "UAE", "Qatar", "Saudi Arabia", "Malaysia", "New Zealand", "Belgium",
-  "Norway", "Denmark", "Finland", "Austria", "Ireland", "Italy", "Spain",
-];
 
 const SUBJECTS = [
   "Computer Science", "Engineering", "Data Science & AI", "Medicine",
@@ -35,9 +29,27 @@ const QUICK_STATS = [
 ];
 
 export default function HeroSection() {
+  const router = useRouter();
   const [type, setType] = useState("All");
   const [country, setCountry] = useState("");
   const [subject, setSubject] = useState("");
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [loadingCountries, setLoadingCountries] = useState(true);
+
+  useEffect(() => {
+    getCountries({ size: 100 })
+      .then((data) => setCountries(data.items))
+      .catch(() => {/* fail silently */})
+      .finally(() => setLoadingCountries(false));
+  }, []);
+
+  function handleSearch() {
+    const params = new URLSearchParams();
+    if (type && type !== "All") params.set("type", type.toLowerCase());
+    if (country) params.set("country", country);
+    if (subject) params.set("subject", subject);
+    router.push(`/opportunities?${params.toString()}`);
+  }
 
   return (
     <section
@@ -160,10 +172,15 @@ export default function HeroSection() {
                 onChange={(e) => setCountry(e.target.value)}
                 className="flex-1 rounded-xl px-4 py-3.5 text-sm focus:outline-none transition-all cursor-pointer text-white"
                 style={{ background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.18)" }}
+                disabled={loadingCountries}
               >
-                <option value="" className="text-gray-900 bg-white">🌍  Search by Country</option>
-                {COUNTRIES.map((c) => (
-                  <option key={c} value={c} className="text-gray-900 bg-white">{c}</option>
+                <option value="" className="text-gray-900 bg-white">
+                  {loadingCountries ? "Loading..." : "🌍  Search by Country"}
+                </option>
+                {countries.map((c) => (
+                  <option key={c.id} value={c.name} className="text-gray-900 bg-white">
+                    {c.name}
+                  </option>
                 ))}
               </select>
               <select
@@ -178,6 +195,7 @@ export default function HeroSection() {
                 ))}
               </select>
               <button
+                onClick={handleSearch}
                 className="bg-indigo-600 hover:bg-violet-600 text-white font-bold px-8 py-3.5 rounded-xl transition-all duration-200 hover:scale-[1.03] active:scale-95 text-sm whitespace-nowrap shadow-lg shadow-indigo-600/40 animate-glow-pulse"
               >
                 Search Now →
